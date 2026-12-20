@@ -1,0 +1,5 @@
+# LineBreak-18.0.0.txt
+# @missing: 0000..10FFFF; XX
+0028;OP
+0029;CL
+0041;AL

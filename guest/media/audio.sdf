@@ -1,0 +1,82 @@
+# The system audio graph (spec 18.1, 37.4, 42.1, 42.2) compiled by
+# `r0-gen sdf` into audio_sdf_step(graph, scratch, mode) and
+# audio_sdf_transition(scratch, from, to) (build/out/gen/audio_sdf.mlir; the
+# plan is in its header comment).  A token is one f32 sample; one schedule
+# period is 20 ms of 48 kHz stereo output.  Kernels live in
+# media/mediasched.mlir.
+#   tone      sine source at 48 kHz, 960 mono samples per firing
+#   clip      PCM clip source at 22050 Hz, as many frames per firing as
+#             the resampler needs for its next 320 outputs (146..148)
+#   resample  bandlimited-interpolation resampler 22050 -> 48000 Hz,
+#             ratio steered by the player's drift control
+#   gain      clip gain
+#   mix       tone + gained clip
+#   hpf       subsonic high-pass: 8th-order Butterworth at 30 Hz (48
+#             dB/octave below the audible band: DC offsets and rumble never
+#             reach the limiter or the speaker), the block state-space IIR
+#             of media/iir.mlir (GEMMs under compiler/transforms/gemm.mlir)
+#   limit     lookahead peak limiter (-1 dBFS); its 96-frame (2 ms)
+#             lookahead is the graph's latency (audio_graph_latency)
+#   upmix     mono -> interleaved stereo
+#   sink      f32 -> S16 period, submitted to virtio-sound
+# The clip -> resample edge is a bounded variable-rate edge: its declared
+# rate (148 frames) is the upper bound of the clip's per-firing count and
+# sizes the buffer; each clip firing produces exactly what the following
+# resample firing consumes (the count passes through the graph's @clip_n),
+# so the edge empties after every pair and the static plan holds.
+# Two modes, one per clip channel layout (mode number = channels - 1):
+#   mono    clip, resample, gain, mix and upmix are mono; the stereo
+#           conversion happens last
+#   stereo  the tone is upmixed first and the stereo clip is mixed into it
+# clip and resample use the same kernels in both modes: they move 147
+# frames of the clip node's channel count.  gain is always fused with mix,
+# and the sink with its producer, so no gain, mix or sink kernel exists on
+# its own: mono fires audio_gain__audio_mix (tone + gain clip, one pass),
+# audio_hpf, audio_limit (in place capable, mono) and
+# audio_upmix__audio_sink (mono f32 -> stereo S16 in the sink's period
+# buffer, one pass), stereo fires audio_gain__audio_mix_st (tone + gain
+# clip), audio_hpf_st and audio_limit_st__audio_sink (stereo limiter, then
+# S16 into the sink).
+# No edge carries initial tokens, so a mode transition finds every edge empty; the graph swaps the clip and
+# its resampler at that period boundary (mediasched.mlir).
+graph audio
+token_bytes 4
+actor tone audio_tone
+actor clip audio_clip
+actor resample audio_resample
+
+mode mono
+actor gain audio_gain
+actor mix audio_mix
+actor hpf audio_hpf
+actor limit audio_limit
+actor upmix audio_upmix
+actor sink audio_sink
+edge clip resample 148 148 0
+edge resample gain 960 320 0
+edge tone mix 960 960 0
+edge gain mix 960 960 0
+edge mix hpf 960 960 0
+edge hpf limit 960 960 0
+edge limit upmix 960 960 0
+edge upmix sink 1920 1920 0
+fuse gain mix
+fuse upmix sink
+
+mode stereo
+actor upmix audio_upmix
+actor gain audio_gain
+actor mix audio_mix_st
+actor hpf audio_hpf_st
+actor limit audio_limit_st
+actor sink audio_sink
+edge clip resample 296 296 0
+edge resample gain 1920 640 0
+edge tone upmix 960 960 0
+edge upmix mix 1920 1920 0
+edge gain mix 1920 1920 0
+edge mix hpf 1920 1920 0
+edge hpf limit 1920 1920 0
+edge limit sink 1920 1920 0
+fuse gain mix
+fuse limit sink

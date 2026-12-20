@@ -1,0 +1,4 @@
+# DerivedNormalizationProps-18.0.0.txt
+00C0          ; NFD_QC; N
+0340..0341    ; Full_Composition_Exclusion
+0958          ; Full_Composition_Exclusion

@@ -1,0 +1,14 @@
+# Object store tests (guest/test/store/store_test.mlir, attr_test.mlir) on a
+# fresh 64 MiB scratch disk "r0store".
+requires_tests=(test_store_apply_undo test_store_scrub_device test_store_sync_bench test_store_prepared_reuse test_store_rec_slot test_store_crypt_inline test_store_paged_meta test_store_write_cold test_store_runs_par test_store_txn_par test_store_pcoll_par test_store_clone_seg test_store_node_unlocked test_store_clean_unlocked test_cache_lockfree test_cache_freq_rings test_cache_par_ctl test_cache_par_bench test_store_cdc_par test_store_cdc_par_bench test_store_dict_par test_store_dict_par_bench test_store_tcol_par test_store_tcol_par_bench test_store_par_read test_store_par_prefetch test_store_par_read_bench test_store_par_scrub test_store_par_scrub_bench test_store_sync_group test_store_segacct test_store_shard_lock test_store_shard_lock_bench test_store_rd_epoch test_store_rd_epoch_bench test_store_objects test_store_snapshot test_store_clean test_store_attr test_store_objops test_store_coll_scan test_store_fua test_store_snapshot_cut test_store_crypt test_store_stream_codec test_store_placement test_store_clean_parallel test_store_mirror test_store_dict test_store_views test_bptree_batch test_store_partitions test_store_inline test_store_fpidx test_store_cdc test_bptree_vkeys test_store_origin test_store_heads test_store_assets test_store_overwrite test_store_direct_runs test_store_codec_model test_store_codec_charge test_store_dict_similar test_store_coalesce test_store_hints test_store_ctl test_store_names test_store_gc test_store_tcol_roundtrip test_store_tcol_dev_shell test_store_tcol_scan test_store_tcol_f64 test_store_tcol_overwrite test_store_tab_roundtrip test_store_tab_cost test_store_tab_tail test_store_tab_shell test_store_tcol_crypt test_store_tcol_clean test_store_tcol_shell test_store_pipe_create test_store_fp_bloom test_bptree_bulk test_bptree_par_bench test_store_bulk_remount test_store_attr_par test_store_attr_select_par test_store_attr_par_bench test_store_names_shard test_store_names_xshard test_store_names_bench test_store_gc_par test_store_gc_par_bench)
+# Every test runs in this case too: the whole case took 575 s on
+# 2026-12-03 (4 vCPUs, host load about 100 on 20 cores).
+timeout=900
+qemu_args() { store_scratch; }
+store_scratch() {
+  rm -f "$W/r0store.img"; truncate -s 64M "$W/r0store.img"
+  printf '%s\n' -device virtio-rng-pci
+  store_disk 4
+  disk_drive "$W/r0store.img" d1
+  printf '%s\n' -device "virtio-blk-pci,drive=d1,serial=r0store,num-queues=4"
+}

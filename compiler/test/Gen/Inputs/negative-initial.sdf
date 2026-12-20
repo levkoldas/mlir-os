@@ -1,0 +1,4 @@
+graph g
+actor a sym_a
+actor b sym_b
+edge a b 1 1 -1

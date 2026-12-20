@@ -1,0 +1,2 @@
+# ArabicShaping-18.0.0.txt
+0644; LAM; D; LAM

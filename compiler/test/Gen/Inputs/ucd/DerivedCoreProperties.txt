@@ -1,0 +1,5 @@
+# DerivedCoreProperties-18.0.0.txt
+# Only InCB lines are read; other properties are skipped.
+0041          ; Alphabetic
+# @missing: 0000..10FFFF; InCB; None
+0300..0301    ; InCB; Extend

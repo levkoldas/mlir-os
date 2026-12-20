@@ -1,0 +1,9 @@
+@LIT_SITE_CFG_IN_HEADER@
+
+config.llvm_tools_dir = lit_config.substitute("@LLVM_TOOLS_DIR@")
+config.ring0_obj_root = "@RING0_BINARY_DIR@"
+config.ring0_src_root = "@RING0_SOURCE_DIR@"
+
+import lit.llvm
+lit.llvm.initialize(lit_config, config)
+lit_config.load_config(config, "@RING0_SOURCE_DIR@/test/lit.cfg.py")

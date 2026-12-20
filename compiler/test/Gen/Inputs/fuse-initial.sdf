@@ -1,0 +1,6 @@
+graph bad
+actor a ka
+actor b kb
+edge a b 1 1 1
+# The initial token is a one-firing delay: a firing of b reads a's previous one.
+fuse a b

@@ -1,0 +1,4 @@
+# Scripts-18.0.0.txt
+# @missing: 0000..10FFFF; Unknown
+0028..0029    ; Common
+0041          ; Latin

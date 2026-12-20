@@ -1,0 +1,6 @@
+# Lit input for r0-gen mph.
+help   cmd_help   list "commands"
+info   cmd_info   system information
+obj    cmd_obj    obj create <text> | ls
+net    cmd_net    network \ tools
+ps2    cmd_help   ps2 [n]: alias sharing a function

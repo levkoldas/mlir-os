@@ -1,0 +1,5 @@
+add_mlir_dialect(NativeOps native)
+set(LLVM_TARGET_DEFINITIONS NativeOps.td)
+mlir_tablegen(NativeOpsEnums.h.inc -gen-enum-decls)
+mlir_tablegen(NativeOpsEnums.cpp.inc -gen-enum-defs)
+add_public_tablegen_target(MLIRNativeOpsEnumsIncGen)

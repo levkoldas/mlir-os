@@ -1,0 +1,6 @@
+graph bad
+actor a ka
+actor b kb
+# A cycle without initial tokens: neither actor can ever fire.
+edge a b 1 1 0
+edge b a 1 1 0

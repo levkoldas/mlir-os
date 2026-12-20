@@ -1,0 +1,5 @@
+# Python packages of the verify helpers (tools/h3_peer.py, quic_cases.py,
+# quic_fake_guest.py, noise_peer.py, vhost/crypto_backend.py); installed
+# into build/out/venv by `build/build.sh venv`.
+aioquic==1.2.0
+cryptography==50.0.2

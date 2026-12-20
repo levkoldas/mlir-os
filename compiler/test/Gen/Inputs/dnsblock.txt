@@ -1,0 +1,5 @@
+# Three names; comments and blank lines are skipped.
+
+evil.example
+a.b.c.test   # a trailing comment
+x-y.net

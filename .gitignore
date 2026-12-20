@@ -1,0 +1,7 @@
+/build/out/
+/toolchain
+/toolchain-r0-coldret
+__pycache__/
+*.pyc
+/disk.img
+/console.out

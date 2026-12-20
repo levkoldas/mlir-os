@@ -1,0 +1,5 @@
+# The case files are sourced by tools/verify.sh: it reads the variables they
+# set (requires_tests, ports, timeout, ...) and provides the ones they use
+# (W, LOG, HLOG, PORT, timeout, helper_pid, ...).
+shell=bash
+disable=SC2034,SC2153,SC2154

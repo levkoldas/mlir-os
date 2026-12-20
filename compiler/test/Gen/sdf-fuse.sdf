@@ -1,0 +1,33 @@
+# RUN: r0-gen sdf %s -o %t && FileCheck %s < %t && r0-opt %t > /dev/null
+# RUN: not r0-gen sdf %S/Inputs/fuse-rates.sdf -o %t2 2>&1 | FileCheck %s --check-prefix=RATES
+# RUN: not r0-gen sdf %S/Inputs/fuse-initial.sdf -o %t3 2>&1 | FileCheck %s --check-prefix=INIT
+# RUN: not r0-gen sdf %S/Inputs/fuse-cycle.sdf -o %t4 2>&1 | FileCheck %s --check-prefix=CYCLE
+# RUN: not r0-gen sdf %S/Inputs/fuse-ports.sdf -o %t5 2>&1 | FileCheck %s --check-prefix=PORTS
+# Fusion: gain and mix become one kernel @k_gain__k_mix(ctx, clip, tone, out)
+# (gain's input, then mix's other input, then mix's output) and the
+# gain->mix buffer disappears from the plan.
+graph f
+token_bytes 4
+actor tone k_tone
+actor clip k_clip
+actor gain k_gain
+actor mix k_mix
+actor out k_out
+edge clip gain 8 8 0
+edge tone mix 8 8 0
+edge gain mix 8 8 0
+edge mix out 8 8 0
+fuse gain mix
+# CHECK: // Fused: gain+mix -> k_gain__k_mix, edge gain->mix removed (32 B)
+# CHECK: // Firing order: tone clip gain+mix out
+# CHECK-NOT: gain->mix:
+# CHECK: // Scratch 96 B
+# CHECK-NOT: @k_gain(
+# CHECK-NOT: @k_mix(
+# CHECK: llvm.func @k_gain__k_mix(!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i64
+# CHECK: llvm.func @f_sdf_step
+# CHECK: work.fire @k_gain__k_mix(
+# RATES: fuse-rates.sdf:6: cannot fuse a b: edge a->b moves different counts per firing
+# INIT: fuse-initial.sdf:6: cannot fuse a b: edge a->b has initial tokens
+# CYCLE: fuse-cycle.sdf:9: cannot fuse a c: another path leads from producer to consumer
+# PORTS: kernel ka used with 1 and 2 ports

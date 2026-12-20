@@ -1,0 +1,9 @@
+graph bad
+actor a ka
+actor b kb
+actor c kc
+edge a b 1 1 0
+edge b c 1 1 0
+edge a c 1 1 0
+# a -> b -> c remains: fusing a and c would put b on a cycle.
+fuse a c

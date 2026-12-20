@@ -1,0 +1,5 @@
+add_mlir_dialect(SyncOps sync)
+set(LLVM_TARGET_DEFINITIONS SyncOps.td)
+mlir_tablegen(SyncOpsEnums.h.inc -gen-enum-decls)
+mlir_tablegen(SyncOpsEnums.cpp.inc -gen-enum-defs)
+add_public_tablegen_target(MLIRSyncOpsEnumsIncGen)

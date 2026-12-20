@@ -1,0 +1,6 @@
+graph bad
+actor a ka
+actor b kb
+edge a b 2 1 0
+# b consumes 2 per firing, a produces 1: two firings of a feed one of b.
+fuse a b

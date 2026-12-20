@@ -1,0 +1,4 @@
+# BidiMirroring-18.0.0.txt
+# @missing: 0000..10FFFF; <none>
+0028; 0029 # LEFT PARENTHESIS
+0029; 0028 # RIGHT PARENTHESIS

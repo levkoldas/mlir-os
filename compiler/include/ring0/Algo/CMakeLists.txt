@@ -1,0 +1,5 @@
+add_mlir_dialect(AlgoOps algo)
+set(LLVM_TARGET_DEFINITIONS AlgoOps.td)
+mlir_tablegen(AlgoOpsEnums.h.inc -gen-enum-decls)
+mlir_tablegen(AlgoOpsEnums.cpp.inc -gen-enum-defs)
+add_public_tablegen_target(MLIRAlgoOpsEnumsIncGen)

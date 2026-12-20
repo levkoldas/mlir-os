@@ -1,0 +1,50 @@
+# A linked image: text at 0x200000, data at 0x201000.
+--- !ELF
+FileHeader:
+  Class:   ELFCLASS64
+  Data:    ELFDATA2LSB
+  Type:    ET_EXEC
+  Machine: EM_X86_64
+Sections:
+  - Name:    .text
+    Type:    SHT_PROGBITS
+    Flags:   [ SHF_ALLOC, SHF_EXECINSTR ]
+    Address: 0x200000
+    Size:    0x100
+  - Name:    .data
+    Type:    SHT_PROGBITS
+    Flags:   [ SHF_ALLOC, SHF_WRITE ]
+    Address: 0x201000
+    Size:    0x10
+Symbols:
+  - Name:    zeta
+    Type:    STT_FUNC
+    Section: .text
+    Value:   0x200040
+    Binding: STB_GLOBAL
+  - Name:    alpha
+    Type:    STT_FUNC
+    Section: .text
+    Value:   0x200000
+  - Name:    r0_isr_14
+    Section: .text
+    Value:   0x200080
+  - Name:    aaa_label
+    Section: .text
+    Value:   0x200040
+  - Name:    beta
+    Type:    STT_FUNC
+    Section: .text
+    Value:   0x200010
+  - Name:    datum
+    Type:    STT_OBJECT
+    Section: .data
+    Value:   0x201000
+  - Name:    dlabel
+    Section: .data
+    Value:   0x201008
+  - Name:    absval
+    Index:   SHN_ABS
+    Value:   0x200020
+  - Name:    undef
+    Binding: STB_GLOBAL

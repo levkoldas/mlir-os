@@ -1,0 +1,54 @@
+# RUN: r0-gen sdf %s -o %t && FileCheck %s < %t && r0-opt %t > /dev/null
+# Finite modes (spec 42.2): each mode gets its own schedule and scratch
+# plan, an internal step function and a case in the dispatching step; the
+# transition carries delay tokens whose edge exists in both modes and zeroes
+# the rest.  f's 2-token state edge is a twin in both modes but sits at
+# offset 0 in mono and 96 in stereo; entering stereo zeroes g's 16-token
+# state at offset 0, over f's old tokens, so they go through the staging
+# area after the larger plan (192 B).
+graph m
+token_bytes 4
+actor src ksrc
+actor dst kdst
+mode mono
+actor f kf
+edge src f 8 8 0
+edge f f 1 1 2
+edge f dst 8 8 0
+mode stereo
+actor f kf2
+actor g kg
+edge src f 8 8 0
+edge f f 1 1 2
+edge f g 8 8 0
+edge g g 1 1 16
+edge g dst 8 8 0
+# CHECK: // Mode mono (0):
+# CHECK: // Firing order: src f dst
+# CHECK: //   f->f: 0..2 (delay), 32 B @ 0
+# CHECK: // Scratch 96 B
+# CHECK: // Mode stereo (1):
+# CHECK: // Firing order: src f g dst
+# CHECK: //   f->f: 0..3 (delay), 32 B @ 96
+# CHECK: //   g->g: 0..3 (delay), 96 B @ 0
+# CHECK: // Scratch 192 B
+# CHECK: // Transition mono -> stereo: carry 8 B 0 -> 96; zero 64 B @ 0;
+# CHECK: // Transition stereo -> mono: carry 8 B 96 -> 0;
+# CHECK: // Staging: 32 B @ 192
+# CHECK: @m_sdf_scratch_bytes(224 : i64)
+# CHECK: @m_sdf_modes(2 : i64)
+# CHECK-NOT: alloc
+# CHECK: llvm.func internal @m_sdf_step_mono(%[[C:.*]]: !llvm.ptr, %[[S:.*]]: !llvm.ptr) -> i64
+# CHECK: work.fire @kf(
+# CHECK: %[[H:.*]] = llvm.getelementptr %[[S]][4]
+# CHECK: llvm.call @memmove(%[[S]], %[[H]], %{{.*}})
+# CHECK: llvm.func internal @m_sdf_step_stereo(
+# CHECK: work.fire @kf2(
+# CHECK: work.fire @kg(
+# CHECK: llvm.func @m_sdf_step(%{{.*}}: !llvm.ptr, %{{.*}}: !llvm.ptr, %[[MODE:.*]]: i64) -> i64
+# CHECK: work.mode_dispatch %[[MODE]] [@m_sdf_step_mono, @m_sdf_step_stereo]
+# CHECK: llvm.func @m_sdf_transition(%[[T:.*]]: !llvm.ptr, %{{.*}}: i64, %{{.*}}: i64) -> i64
+# CHECK: llvm.call @memcpy(
+# CHECK: llvm.call @memset(%[[T]],
+# CHECK: llvm.call @memcpy(
+# CHECK-NOT: alloc

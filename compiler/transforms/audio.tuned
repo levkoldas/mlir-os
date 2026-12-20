@@ -1,0 +1,7 @@
+# compiler/tools/autotune.py search audio: 13th Gen Intel(R) Core(TM) i7-1370P, 4 threads on CPUs 2,4,6,8, 2026-12-20
+# 5 candidates, 0 rejected by the schedule; default {'W': 8}: 1922 ns
+# finalists (median ns per workload call):
+#   {'W': 16} 1673
+#   {'W': 64} 1829
+#   {'W': 8} 1922
+W=16

@@ -1,0 +1,62 @@
+# Shell command registry: NAME SYMBOL HELP (r0-gen mph builds the minimal
+# perfect hash lookup and the table `help` prints, in this order).  A HELP
+# that starts with NAME starts with the command's synopsis, up to ": ";
+# r0-gen mph turns it into the usage line @sh_usage_<NAME> ("usage: " and
+# the synopsis, or NAME alone) the command's module prints on bad input.
+help     sh_cmd_help      list commands
+info     sh_cmd_info      CPUs, memory, uptime, TSC rate, context switches, timer interrupts
+time     sh_cmd_time      uptime and civil (UTC) time
+notify   sh_cmd_notify    notify [-u low|normal|critical] <title> [body]: post a notice on the system event bus (urgency normal by default)
+stats    sh_cmd_stats     stats [--history [n]]: scheduler, network and input counters; per-second history (default 10 s)
+ps       sh_cmd_ps        tasks: id, class, state, cpu, runtime
+cpu      sh_cmd_cpu       cpu [online|offline <n>]: per-CPU state, interrupt and host steal time, queue delay, steals; per-node searching and idle CPUs and memory bandwidth; the resource controller's levels; the last command's job CPU time and progress; take a CPU offline or bring it back
+trace    sh_cmd_trace     trace [on <kind,...> | off | period <n> | dump [cpu] | lat [cpu]]: trace rings, sampled latencies and stack samples; kinds irq exc panic switch wake virtio timer lat-irq lat-wake lat-virtio sample (tick stack samples), lat (the three latencies), all
+rng      sh_cmd_rng       rng [n | stats]: n random bytes in hex (default 16, at most 4096), or the reseed and VM generation counts
+obj      sh_cmd_obj       obj create [--as image|audio|video] <data> | create [--as image|audio|video] - | append <id> <data> | write <id> <data> | read [<id> [<snap>]] | rm <id> | clone <id> [<shard>] | truncate <id> <size> | clonerange <src> <soff> <dst> <doff> <len> | coll put <shard> <coll> <key> <id> | coll scan <shard> <coll> <lo> <hi> [<snap>] | coll policy <shard> <coll> [none|root|traced] | gc | fua on|off | cache tinylfu|s3fifo|sieve | crypt [enable <pass> | unlock <pass> | lock] | mirror on|off | scrub | dict [train] | pcoll put <coll> <key> <id> | pcoll get <coll> <key> | pcoll del <coll> <key> | pcoll scan <coll> <lo> <hi> | pcoll parts <coll> | pcoll split <coll> <p> | pcoll flush <coll> | pcoll load <coll> | cdc <id> | codec [<ns-per-KiB> | auto] | origin <id> | asset <id> | mkdir <path> | ln <path> <id> | unlink <path> | mv <path> <path> | ls <path> [<prefix>] | resolve <path> | bytype <type> | since <seconds> | snapshot [<id> | shard <n> | rm <snap>] | ls | stat | clean [<max> [<cold-s>]] | get <id> <json-path> | attr <id> set <key> <value> | attr <id> get|rm <key> | attr <id> ls [<snap>] | find <key>[=<value>|=[<lo>,<hi>]]... [or ...] | col create i64|f64 <values...> | col table <k> <values...> | col append <id> <values...> | col scan <id> <lo> <hi> [<col>] | col sum <id> [<col>] | col dev [auto|cpu|gpu] | col dev wait <ms> | frontier: object store; <data> is text or --b64 <base64>
+net      sh_cmd_net       net ip | ping <host|ip> [count] | dns <name> | dns --top | dns --tls <ip> [port] [auth-name] | dns --tls off | http <host|ip> [path] [port] | https [-v] [--ca <id>] [--suite <hex>] [--group <hex>] [--attime <s>] <host|ip> [path] [port] | cert | stat | ntp <ip> [port] | ntp off | host <name> [ip] | qos | qos <class> <weight> <rate> <burst> | qos limit <bytes> | trace tcp on|off | loss <n> | nc [--urgent] [--cc <name>] <host|ip> <port> [text] | h3 [-k] [--dgram] <url> [text] | h3 close|migrate | h3 server shutdown|retry|early|idle|limits|preferred|clientauth|cc ... | msg open [port]|key|peer|send|recv|stat|close | wait [ms] | cc [cubic|newreno|bbr|vegas|ledbat] | join <group> <port> [seconds [source]] | coal | coal <pair> <usecs> <packets> | coal <pair> adaptive
+echo     sh_cmd_echo      print the arguments, separated by single spaces
+grep     sh_cmd_grep      grep <pattern> | -E <regex> | -F <string>...: input lines containing pattern, matching regex or containing a string
+head     sh_cmd_head      head [n]: first n input lines (default 10)
+wc       sh_cmd_wc        wc [-l]: count input lines, words and bytes; -l the lines alone, as an integer
+poweroff sh_cmd_poweroff  SCMI system shutdown, else ACPI soft-off (S5)
+reboot   sh_cmd_reboot    reboot [acpi|cf9|kbd|triple]: quiesce as for power-off, then reset (SCMI cold reset when the platform offers it, FADT reset register, CF9, 8042, triple fault in turn, or the named one)
+hash     sh_cmd_hash      hash <crc16|crc32c|crc64|fletcher16|murmur3|xxh32> <id>: digest of an object
+diff     sh_cmd_diff      diff <id> <id>: lines only in the first (-) or the second (+) object
+history  sh_cmd_history   numbered command-line history, oldest first
+jobs     sh_cmd_jobs      jobs [-l]: jobs of this shell: number, state, command line; -l their tasks and stages
+fg       sh_cmd_fg        fg [%n]: continue a job in the foreground (default: the newest)
+bg       sh_cmd_bg        bg [%n]: continue a stopped job in the background (default: the newest)
+kill     sh_cmd_kill      kill %n: cancel a job
+sleep    sh_cmd_sleep     sleep <seconds>: wait (decimal, e.g. 0.25 or 1.5e-3)
+iommu    sh_cmd_iommu     iommu [translate <rid> <iova> | irte <index>]: IOMMU units, faults, per-device DMA counters
+resize   sh_cmd_resize    resize <id> <w> <h>: fit an image object into w x h and store it as a new PNG object (tiled, previewed on the display)
+view     sh_cmd_view      view <id>: decode an image object (png, gif, jpeg, bmp, qoi, webp, ppm, tga) and show it on the display
+media    sh_cmd_media     media <id>: container and header metadata of an audio, video or image object
+play     sh_cmd_play      play [--hp <hz>] [--lp <hz>] [--order <n>] [--fir <taps-id>] <id> | --net <port>: stream a WAV, AIFF or FLAC object, or an RTP L16 stream, to the sound device
+mem      sh_cmd_mem       mem [plug|unplug|state <addr> <blocks> | unplug-all | resize | pools | check]: balloon and virtio-mem state, memory plug and unplug, allocator pool accounting, free-list audit
+rtc      sh_cmd_rtc       rtc [alarm <seconds> | alarm off]: RTC clocks and the alarm
+snd      sh_cmd_snd       snd [rec <seconds> | ctl [<id> <value>... | <id> tlv]]: sound streams, jacks, channel maps, controls and events; record WAV audio into the store; read and set controls
+volume   sh_cmd_volume    volume [0-100|mute|unmute]: the master output volume (cubic law, 10 ms ramps) and mute; set them
+input    sh_cmd_input     input [state | watch|keys [count] [seconds] | led <dev> <led> on|off | pointer]: input devices, their state, UI events, LEDs and pointer state
+gpu      sh_cmd_gpu       gpu [reset | fill <k>]: GPU features, displays and EDID; reset the device (renderers and display rebuilt); GPU frame builds fill in k ranges (0: adaptive)
+vcrypto  sh_cmd_vcrypto   vcrypto [bench [KiB] | sha256 <text> | hmac <key> <text> | ecdsa <text>]: virtio-crypto services and algorithms; cipher and AEAD throughput; device SHA-256, HMAC and ECDSA checked against software
+scsi     sh_cmd_scsi      scsi [<target>:<lun>] [read <lba> [blocks] | write <lba> <text> | sync | tmf <abort|abort-set|clear-aca|clear-set|nexus|reset|query|query-set|an-query|an-subscribe|eh> [arg]]: SCSI logical unit capacity, readiness, blocks and task management
+fs       sh_cmd_fs        fs info | ls [path] | stat <path> | cat <path> | write <path> <offset> <text> | import <path>: virtio-fs host export
+p9       sh_cmd_p9        p9 info | stat <path> | cat <path>: 9P host export
+gpio     sh_cmd_gpio      gpio ls | get <line> | set <line> <0|1> | dir <line> <none|out|in> | wait <line> <rising|falling|both|high|low> [timeout-ms [stable]]: GPIO lines and debounced edge waits
+i2c      sh_cmd_i2c       i2c scan | read <addr> <n> [reg] | write <addr> <byte>...: I2C bus scan and transfers
+spi      sh_cmd_spi       spi info | xfer [-m mode] [-f hz] <cs> <byte>...: SPI controller and transfers
+scmi     sh_cmd_scmi      scmi info | sensors | sensor <id> <on|off> | trip <id> <tp> <off|rising|falling|both> <value> | power <domain> [on|off|<state> | notify <on|off>] | wait [timeout-ms] | clock [<id> <on|off|hz> | <id> notify <on|off>] | perf [<d> <level> | <d> limits <max> <min> | <d> notify <limits|level> <on|off>] | reset [<d> | <d> notify <on|off>] | voltage [<d> <on|off|uV>] | powercap [<d> <cap> | <d> pai <us> | <d> notify <on|off> | <d> watch <low> <high> | <d> watch off] | pins | pin set <pin> <config|function> <value|none> | pin <request|release> <pin>: SCMI sensors, power, performance, clock, reset, voltage and power capping domains and notifications, system power state, pins and their configuration
+nsm      sh_cmd_nsm       nsm describe | pcr <index> | lock <index> | lockrange <n> | random [n] | attest [nonce-hex] | extend <index> <hex>: Nitro Secure Module requests
+blk      sh_cmd_blk       blk [<dev>] | read <dev> <sector> [n] | discard|zero|erase <dev> <sector> <n> | timeout <dev> [ms] | affinity <dev> <queue> <cpu> | cache <dev> [writeback|writethrough] | life <dev> | zones <dev> [sector [n]] | zone <dev> open|close|finish|reset <sector> | zone <dev> reset-all | append <dev> <sector> <text>: block devices, their limits, queues and counters, zones
+pci      sh_cmd_pci       pci [eject <index>]: PCI functions and hot-plug slots
+irq      sh_cmd_irq       irq: I/O APIC routes, unhandled interrupts, UART receive counters
+cons     sh_cmd_cons      cons [write <port> <text> | read <port> [ms]]: virtio-console ports
+vsock    sh_cmd_vsock     vsock [connect [-s] <cid> <port> [text] | listen [-s] <port> [text]]: vsock state and one connection
+video    sh_cmd_video     video [--speed <percent>] [--from <ms>] [--fullscreen] <id> | remux <id>: play an AVI (Motion JPEG), animated GIF, MPEG-1 or r0mv video object on the display (fullscreen: straight into the presentation surface), or remux it into a new r0mv object
+encode   sh_cmd_encode    encode <png|jpeg|gif|qoi|bmp|wav|wav-ulaw|wav-alaw|wav-ima|flac> [-q <1..100>] [-r <restart-mcus>] [-d <delay-cs>] [-l <0..8>] <id>...: re-encode an image (or WAV, AIFF, FLAC audio) object into a new object (jpeg: quality, restart interval; gif: several ids make an animation with the frame delay; flac: level)
+theme    sh_cmd_theme     theme [dark|light]: the desktop's colour scheme; set it and keep it across boots
+wallpaper sh_cmd_wallpaper wallpaper [<id>|default]: the desktop wallpaper: an image object scaled to cover the display, or the default; set it and keep it
+tz       sh_cmd_tz        tz [<POSIX TZ>|utc]: the desktop's time zone (e.g. CET-1CEST,M3.5.0,M10.5.0/3); set it and keep it, overriding the boot argument tz=
+motion   sh_cmd_motion    motion [reduce|full]: reduced motion (every transition a short fade) or full motion; set it and keep it
+passwd   sh_cmd_passwd    passwd [-d]: set the lock screen password (asked twice without echo; an empty entry is refused); -d removes it

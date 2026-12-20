@@ -1,0 +1,38 @@
+# RUN: r0-gen sdf %s -o %t && FileCheck %s < %t && r0-opt %t > /dev/null
+# RUN: not r0-gen sdf %S/Inputs/inconsistent.sdf -o %t2 2>&1 | FileCheck %s --check-prefix=BAD
+# RUN: not r0-gen sdf %S/Inputs/unknown-actor.sdf -o %t3 2>&1 | FileCheck %s --check-prefix=ACTOR
+# RUN: not r0-gen sdf %S/Inputs/negative-initial.sdf -o %t4 2>&1 | FileCheck %s --check-prefix=INIT
+# RUN: not r0-gen sdf %S/Inputs/deadlock.sdf -o %t5 2>&1 | FileCheck %s --check-prefix=DEAD
+# RUN: not ls %t3 %t4 %t5
+# The initial token on decode->render lets render fire first: min-buffer
+# and APGAN's demux (2 decode render) tie on scratch, and min-buffer's
+# latency 0 wins.  render reads the delay token at offset 0 and every later
+# token lands there again, so the edge needs no move at the period end.
+graph media
+token_bytes 4
+actor demux media_demux
+actor decode media_decode
+actor render media_render
+edge demux decode 1 2 0
+edge decode render 1 1 1
+# CHECK: //   min-buffer   64 B, latency 0
+# CHECK: //   apgan        64 B, latency 2; schedule demux (2 decode render)
+# CHECK: // Chosen: min-buffer
+# CHECK: // Firing order: render demux decode render decode
+# CHECK: //   decode->render: 0..4 (delay), 32 B @ 0
+# CHECK: //   demux->decode: 1..4, 32 B @ 32
+# CHECK: @media_sdf_scratch_bytes(64 : i64)
+# CHECK-NOT: memmove
+# CHECK: llvm.func @media_sdf_step(%[[C:.*]]: !llvm.ptr, %[[S:.*]]: !llvm.ptr)
+# CHECK: work.fire @media_render(%[[C]]) ports(%[[S]])
+# CHECK: %[[D:.*]] = llvm.getelementptr %[[S]][32]
+# CHECK: work.fire @media_demux(%[[C]]) ports(%[[D]])
+# CHECK: work.fire @media_decode(%[[C]]) ports(%{{.*}}, %[[S]])
+# CHECK: work.fire @media_render(%[[C]]) ports(%[[S]])
+# CHECK: %[[D2:.*]] = llvm.getelementptr %[[S]][36]
+# CHECK: work.fire @media_decode(%[[C]]) ports(%[[D2]], %[[S]])
+# CHECK: llvm.mlir.constant(5 : i64)
+# BAD: inconsistent rates
+# ACTOR: unknown-actor.sdf:3: edge names unknown actor 'b'
+# INIT: negative-initial.sdf:4: initial token count must be >= 0
+# DEAD: graph deadlocks

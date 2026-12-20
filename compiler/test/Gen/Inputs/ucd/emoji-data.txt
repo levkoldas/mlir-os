@@ -1,0 +1,3 @@
+# emoji-data.txt
+0041          ; Emoji_Presentation
+1F600         ; Extended_Pictographic# a face

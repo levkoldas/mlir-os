@@ -1,0 +1,5 @@
+graph bad
+actor a fa
+actor b fb
+edge a b 1 2 0
+edge b a 1 1 1

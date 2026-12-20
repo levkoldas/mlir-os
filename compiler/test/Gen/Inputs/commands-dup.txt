@@ -1,0 +1,3 @@
+help cmd_help list commands
+info cmd_info system information
+help cmd_other again

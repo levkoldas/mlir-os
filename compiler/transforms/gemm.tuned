@@ -1,0 +1,11 @@
+# compiler/tools/autotune.py search gemm: 13th Gen Intel(R) Core(TM) i7-1370P, 4 threads on CPUs 2,4,6,8, 2026-12-20
+# 180 candidates, 0 rejected by the schedule; default {'TM': 64, 'TN': 64, 'TK': 256, 'RM': 4, 'RN': 8}: 368118 ns
+# finalists (median ns per workload call):
+#   {'TM': 64, 'TN': 64, 'TK': 64, 'RM': 4, 'RN': 16} 308037
+#   {'TM': 64, 'TN': 64, 'TK': 256, 'RM': 4, 'RN': 8} 368118
+#   {'TM': 64, 'TN': 128, 'TK': 64, 'RM': 4, 'RN': 8} 378490
+TM=64
+TN=64
+TK=64
+RM=4
+RN=16

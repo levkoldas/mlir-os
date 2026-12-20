@@ -1,0 +1,6 @@
+# DerivedGeneralCategory-18.0.0.txt
+# @missing: 0000..10FFFF; Unassigned
+0028          ; Ps
+0029          ; Pe
+0041          ; Lu
+0300..0301    ; Mn # a range

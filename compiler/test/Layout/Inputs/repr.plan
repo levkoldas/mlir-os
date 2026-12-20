@@ -1,0 +1,5 @@
+au cold 1 -
+au x 512 -
+au y 512 atomic
+emb x 512 -
+emb y 512 -

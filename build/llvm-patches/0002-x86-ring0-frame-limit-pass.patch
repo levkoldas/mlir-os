@@ -1,0 +1,116 @@
+diff --git a/llvm/lib/Target/X86/CMakeLists.txt b/llvm/lib/Target/X86/CMakeLists.txt
+index 62987bdbd..a4723d290 100644
+--- a/llvm/lib/Target/X86/CMakeLists.txt
++++ b/llvm/lib/Target/X86/CMakeLists.txt
+@@ -48,6 +48,7 @@ set(sources
+   X86FastISel.cpp
+   X86FixupBWInsts.cpp
+   X86FixupLEAs.cpp
++  X86Ring0FrameLimit.cpp
+   X86FixupInstTuning.cpp
+   X86FixupVectorConstants.cpp
+   X86AvoidStoreForwardingBlocks.cpp
+diff --git a/llvm/lib/Target/X86/X86.h b/llvm/lib/Target/X86/X86.h
+index 3478e0e9c..d57d3a7b5 100644
+--- a/llvm/lib/Target/X86/X86.h
++++ b/llvm/lib/Target/X86/X86.h
+@@ -111,6 +111,10 @@ public:
+ 
+ FunctionPass *createX86FixupLEAsLegacyPass();
+ 
++/// Return a pass that rejects functions whose stack frame exceeds their
++/// "ring0-max-frame" attribute (mlir-os ring0 patch).
++FunctionPass *createX86Ring0FrameLimitPass();
++
+ /// Return a pass that replaces equivalent slower instructions with faster
+ /// ones.
+ class X86FixupInstTuningPass
+diff --git a/llvm/lib/Target/X86/X86Ring0FrameLimit.cpp b/llvm/lib/Target/X86/X86Ring0FrameLimit.cpp
+new file mode 100644
+index 000000000..c9cdedc5e
+--- /dev/null
++++ b/llvm/lib/Target/X86/X86Ring0FrameLimit.cpp
+@@ -0,0 +1,71 @@
++//===-- X86Ring0FrameLimit.cpp - Hard stack-frame budget for ring 0 -------===//
++//
++// Part of the mlir-os ring0 toolchain patches (build/llvm-patches/0002).
++//
++//===----------------------------------------------------------------------===//
++//
++// A kernel stack sits above one unmapped 4 KiB guard page.  The ring0
++// compiler gives every function "probe-stack"="inline-asm" (stack-clash
++// protection: a frame larger than the probe interval touches every page
++// as it grows, so it faults on the guard instead of stepping over it) and
++// the attribute "ring0-max-frame"="<bytes>", a hard budget on any single
++// frame relative to the kernel stack size.  This pass turns a final frame
++// larger than that budget into a compile error (DiagnosticInfoStackSize
++// with DS_Error), unlike the advisory "warn-stack-size".
++//
++// Runs in addPreEmitPass, after prologue/epilogue insertion has fixed the
++// frame size; O(1) per function.
++//
++//===----------------------------------------------------------------------===//
++
++#include "X86.h"
++#include "llvm/CodeGen/MachineFrameInfo.h"
++#include "llvm/CodeGen/MachineFunctionPass.h"
++#include "llvm/IR/DiagnosticInfo.h"
++#include "llvm/IR/Function.h"
++#include "llvm/IR/LLVMContext.h"
++
++using namespace llvm;
++
++#define DEBUG_TYPE "x86-ring0-frame-limit"
++
++namespace {
++
++class X86Ring0FrameLimit : public MachineFunctionPass {
++public:
++  static char ID;
++  X86Ring0FrameLimit() : MachineFunctionPass(ID) {}
++
++  StringRef getPassName() const override { return "X86 ring0 frame limit"; }
++
++  void getAnalysisUsage(AnalysisUsage &AU) const override {
++    AU.setPreservesAll();
++    MachineFunctionPass::getAnalysisUsage(AU);
++  }
++
++  bool runOnMachineFunction(MachineFunction &MF) override {
++    const Function &F = MF.getFunction();
++    Attribute Limit = F.getFnAttribute("ring0-max-frame");
++    if (!Limit.isStringAttribute())
++      return false;
++    uint64_t Bytes;
++    if (Limit.getValueAsString().getAsInteger(10, Bytes)) {
++      F.getContext().emitError("invalid \"ring0-max-frame\" value '" +
++                               Limit.getValueAsString() + "' on " +
++                               F.getName());
++      return false;
++    }
++    uint64_t Size = MF.getFrameInfo().getStackSize();
++    if (Size > Bytes)
++      F.getContext().diagnose(DiagnosticInfoStackSize(F, Size, Bytes, DS_Error));
++    return false;
++  }
++};
++
++} // namespace
++
++char X86Ring0FrameLimit::ID = 0;
++
++FunctionPass *llvm::createX86Ring0FrameLimitPass() {
++  return new X86Ring0FrameLimit();
++}
+diff --git a/llvm/lib/Target/X86/X86TargetMachine.cpp b/llvm/lib/Target/X86/X86TargetMachine.cpp
+index 932669b5c..c2b9088da 100644
+--- a/llvm/lib/Target/X86/X86TargetMachine.cpp
++++ b/llvm/lib/Target/X86/X86TargetMachine.cpp
+@@ -573,6 +573,7 @@ void X86PassConfig::addPreEmitPass() {
+   }
+   addPass(createX86CompressEVEXLegacyPass());
+   addPass(createX86InsertX87WaitLegacyPass());
++  addPass(createX86Ring0FrameLimitPass());
+ }
+ 
+ void X86PassConfig::addPreEmitPass2() {

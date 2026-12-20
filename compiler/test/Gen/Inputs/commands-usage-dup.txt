@@ -1,0 +1,3 @@
+# Lit input for r0-gen mph: two names with the same usage symbol.
+a-b cmd_a first
+a_b cmd_b second

@@ -1,0 +1,4 @@
+# DerivedBidiClass-18.0.0.txt
+# @missing: 0000..10FFFF; Left_To_Right
+# @missing: 0600..06FF; Right_To_Left
+0028..0029    ; ON

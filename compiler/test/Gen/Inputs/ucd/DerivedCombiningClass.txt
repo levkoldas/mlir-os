@@ -1,0 +1,5 @@
+# DerivedCombiningClass-18.0.0.txt
+# @missing: 0000..10FFFF; Not_Reordered
+0300..0301    ; 230
+0307          ; 230
+0323          ; 220

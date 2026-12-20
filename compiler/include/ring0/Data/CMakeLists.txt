@@ -1,0 +1,5 @@
+add_mlir_dialect(DataOps data)
+set(LLVM_TARGET_DEFINITIONS DataOps.td)
+mlir_tablegen(DataOpsEnums.h.inc -gen-enum-decls)
+mlir_tablegen(DataOpsEnums.cpp.inc -gen-enum-defs)
+add_public_tablegen_target(MLIRDataOpsEnumsIncGen)

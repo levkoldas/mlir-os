@@ -1,0 +1,5 @@
+add_mlir_dialect(IOOps io)
+set(LLVM_TARGET_DEFINITIONS IOOps.td)
+mlir_tablegen(IOOpsEnums.h.inc -gen-enum-decls)
+mlir_tablegen(IOOpsEnums.cpp.inc -gen-enum-defs)
+add_public_tablegen_target(MLIRIOOpsEnumsIncGen)

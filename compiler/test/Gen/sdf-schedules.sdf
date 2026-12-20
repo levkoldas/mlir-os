@@ -1,0 +1,30 @@
+# RUN: r0-gen sdf %s -o %t && FileCheck %s < %t && r0-opt %t > /dev/null
+# Candidate schedules compared by scratch after buffer reuse.  q = s 3,
+# r 3, t 1.  Firing s three times first keeps s->r live over 6 tokens
+# (64 B) while r->t fills (128 B): 192 B.  Alternating s and r empties
+# s->r after every r, so its three 32 B instances share one slot: 160 B.
+# min-buffer prefers s (+2 tokens) over r (+3) and so loses; demand and
+# APGAN's (3 s r) t both reach 160 B with latency 6, and the earlier
+# candidate wins the tie.
+graph pipe
+token_bytes 8
+actor s ks
+actor r kr
+actor t kt
+edge s r 2 2 0
+edge r t 15 5 0
+# CHECK: // Repetitions: s 3 r 3 t 1
+# CHECK: //   declaration  192 B, latency 6
+# CHECK: //   min-buffer   192 B, latency 6
+# CHECK: //   demand       160 B, latency 6
+# CHECK: //   flat-sas     192 B, latency 6
+# CHECK: //   apgan        160 B, latency 6; schedule (3 s r) t
+# CHECK: // Chosen: demand
+# CHECK: // Firing order: s r s r s r t
+# CHECK: //   s->r: 0..1, 32 B @ 128
+# CHECK: //   r->t: 1..6, 128 B @ 0
+# CHECK: //   s->r: 2..3, 32 B @ 128
+# CHECK: //   s->r: 4..5, 32 B @ 128
+# CHECK: // Scratch 160 B
+# CHECK: @pipe_sdf_scratch_bytes(160 : i64)
+# CHECK-COUNT-3: work.fire @ks

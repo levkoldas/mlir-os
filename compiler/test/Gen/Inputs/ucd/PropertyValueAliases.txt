@@ -1,0 +1,40 @@
+# PropertyValueAliases-18.0.0.txt
+# Fixture for compiler/test/Gen/ucd.mlir: the aliases the other fixture
+# files use.
+bc ; L                                ; Left_To_Right
+bc ; R                                ; Right_To_Left
+bc ; ON                               ; Other_Neutral
+bc ; EN                               ; European_Number
+bpt; c                                ; Close
+bpt; n                                ; None
+bpt; o                                ; Open
+ccc;   0; NR                         ; Not_Reordered
+ccc; 220; B                          ; Below
+ccc; 230; A                          ; Above
+ea ; N                                ; Neutral
+ea ; W                                ; Wide
+gc ; Cf                               ; Format
+gc ; Cn                               ; Unassigned
+gc ; Lu                               ; Uppercase_Letter
+gc ; Me                               ; Enclosing_Mark
+gc ; Mn                               ; Nonspacing_Mark
+gc ; Pe                               ; Close_Punctuation
+gc ; Ps                               ; Open_Punctuation
+GCB; EX                               ; Extend
+GCB; XX                               ; Other
+InCB; Consonant                       ; Consonant
+InCB; Extend                          ; Extend
+InCB; Linker                          ; Linker
+InCB; None                            ; None
+jt ; D                                ; Dual_Joining
+jt ; T                                ; Transparent
+jt ; U                                ; Non_Joining
+lb ; AL                               ; Alphabetic
+lb ; CL                               ; Close_Punctuation
+lb ; OP                               ; Open_Punctuation
+lb ; XX                               ; Unknown
+sc ; Latn                             ; Latin
+sc ; Zyyy                             ; Common
+sc ; Zzzz                             ; Unknown
+WB ; LE                               ; ALetter
+WB ; XX                               ; Other

@@ -1,0 +1,5 @@
+add_mlir_dialect(RenderOps render)
+set(LLVM_TARGET_DEFINITIONS RenderOps.td)
+mlir_tablegen(RenderOpsEnums.h.inc -gen-enum-decls)
+mlir_tablegen(RenderOpsEnums.cpp.inc -gen-enum-defs)
+add_public_tablegen_target(MLIRRenderOpsEnumsIncGen)

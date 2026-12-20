@@ -1,0 +1,128 @@
+diff --git a/llvm/include/llvm/IR/IntrinsicsX86.td b/llvm/include/llvm/IR/IntrinsicsX86.td
+index ad79a8dce..d5dbb39d0 100644
+--- a/llvm/include/llvm/IR/IntrinsicsX86.td
++++ b/llvm/include/llvm/IR/IntrinsicsX86.td
+@@ -2645,6 +2645,32 @@ let TargetPrefix = "x86" in {  // All intrinsics start with "llvm.x86.".
+               Intrinsic<[], [llvm_i32_ty, llvm_i32_ty, llvm_i32_ty], []>;
+ }
+ 
++//===----------------------------------------------------------------------===//
++// ring0 (mlir-os build/llvm-patches/0001): privileged instructions of a
++// ring-0 kernel as intrinsics, so instruction selection, the register
++// allocator (fixed AL/AX/EAX/DX/ECX/EDX operands, EFLAGS for cli/sti) and MC
++// encode them instead of opaque inline assembly.  Every one may read and
++// write memory: they order with the kernel's plain loads and stores exactly
++// as the `~{memory}` clobber of the assembly they replace did.
++let TargetPrefix = "x86" in {
++  def int_x86_ring0_cli : Intrinsic<[], [], []>;
++  def int_x86_ring0_sti : Intrinsic<[], [], []>;
++  def int_x86_ring0_invlpg : Intrinsic<[], [llvm_ptr_ty], []>;
++  // (msr) -> EDX:EAX
++  def int_x86_ring0_rdmsr : Intrinsic<[llvm_i64_ty], [llvm_i32_ty], []>;
++  // (msr, edx, eax)
++  def int_x86_ring0_wrmsr :
++      Intrinsic<[], [llvm_i32_ty, llvm_i32_ty, llvm_i32_ty], []>;
++  // (port) -> value
++  def int_x86_ring0_inb : Intrinsic<[llvm_i8_ty], [llvm_i16_ty], []>;
++  def int_x86_ring0_inw : Intrinsic<[llvm_i16_ty], [llvm_i16_ty], []>;
++  def int_x86_ring0_inl : Intrinsic<[llvm_i32_ty], [llvm_i16_ty], []>;
++  // (port, value)
++  def int_x86_ring0_outb : Intrinsic<[], [llvm_i16_ty, llvm_i8_ty], []>;
++  def int_x86_ring0_outw : Intrinsic<[], [llvm_i16_ty, llvm_i16_ty], []>;
++  def int_x86_ring0_outl : Intrinsic<[], [llvm_i16_ty, llvm_i32_ty], []>;
++}
++
+ //===----------------------------------------------------------------------===//
+ // CLFLUSHOPT and CLWB
+ let TargetPrefix = "x86" in {  // All intrinsics start with "llvm.x86.".
+diff --git a/llvm/lib/Target/X86/X86InstrSystem.td b/llvm/lib/Target/X86/X86InstrSystem.td
+index daa7d3677..f5cfdb09d 100644
+--- a/llvm/lib/Target/X86/X86InstrSystem.td
++++ b/llvm/lib/Target/X86/X86InstrSystem.td
+@@ -88,12 +88,15 @@ def : Pat<(debugtrap),
+ //
+ let SchedRW = [WriteSystem] in {
+ let Defs = [AL], Uses = [DX] in
+-def IN8rr  : I<0xEC, RawFrm, (outs), (ins), "in{b}\t{%dx, %al|al, dx}", []>;
++def IN8rr  : I<0xEC, RawFrm, (outs), (ins), "in{b}\t{%dx, %al|al, dx}",
++                [(set AL, (int_x86_ring0_inb DX))]>;
+ let Defs = [AX], Uses = [DX] in
+-def IN16rr : I<0xED, RawFrm, (outs), (ins), "in{w}\t{%dx, %ax|ax, dx}", []>,
++def IN16rr : I<0xED, RawFrm, (outs), (ins), "in{w}\t{%dx, %ax|ax, dx}",
++                [(set AX, (int_x86_ring0_inw DX))]>,
+                OpSize16;
+ let Defs = [EAX], Uses = [DX] in
+-def IN32rr : I<0xED, RawFrm, (outs), (ins), "in{l}\t{%dx, %eax|eax, dx}", []>,
++def IN32rr : I<0xED, RawFrm, (outs), (ins), "in{l}\t{%dx, %eax|eax, dx}",
++                [(set EAX, (int_x86_ring0_inl DX))]>,
+                OpSize32;
+ 
+ let Defs = [AL] in
+@@ -107,12 +110,15 @@ def IN32ri : Ii8<0xE5, RawFrm, (outs), (ins u8imm:$port),
+                  "in{l}\t{$port, %eax|eax, $port}", []>, OpSize32;
+ 
+ let Uses = [DX, AL] in
+-def OUT8rr  : I<0xEE, RawFrm, (outs), (ins), "out{b}\t{%al, %dx|dx, al}", []>;
++def OUT8rr  : I<0xEE, RawFrm, (outs), (ins), "out{b}\t{%al, %dx|dx, al}",
++                 [(int_x86_ring0_outb DX, AL)]>;
+ let Uses = [DX, AX] in
+-def OUT16rr : I<0xEF, RawFrm, (outs), (ins), "out{w}\t{%ax, %dx|dx, ax}", []>,
++def OUT16rr : I<0xEF, RawFrm, (outs), (ins), "out{w}\t{%ax, %dx|dx, ax}",
++                 [(int_x86_ring0_outw DX, AX)]>,
+                 OpSize16;
+ let Uses = [DX, EAX] in
+-def OUT32rr : I<0xEF, RawFrm, (outs), (ins), "out{l}\t{%eax, %dx|dx, eax}", []>,
++def OUT32rr : I<0xEF, RawFrm, (outs), (ins), "out{l}\t{%eax, %dx|dx, eax}",
++                 [(int_x86_ring0_outl DX, EAX)]>,
+                 OpSize32;
+ 
+ let Uses = [AL] in
+@@ -272,7 +278,8 @@ def LSL64rr : RI<0x03, MRMSrcReg, (outs GR64:$dst), (ins GR16orGR32orGR64:$src),
+                  "lsl{q}\t{$src, $dst|$dst, $src}", []>, TB;
+ }
+ 
+-def INVLPG : I<0x01, MRM7m, (outs), (ins i8mem:$addr), "invlpg\t$addr", []>, TB;
++def INVLPG : I<0x01, MRM7m, (outs), (ins i8mem:$addr), "invlpg\t$addr",
++                 [(int_x86_ring0_invlpg addr:$addr)]>, TB;
+ 
+ def STR16r : I<0x00, MRM1r, (outs GR16:$dst), (ins),
+                "str{w}\t$dst", []>, TB, OpSize16;
+@@ -444,7 +451,8 @@ def LLDT16m : I<0x00, MRM2m, (outs), (ins i16mem:$src),
+ // Specialized register support
+ let SchedRW = [WriteSystem] in {
+ let Uses = [EAX, ECX, EDX] in
+-def WRMSR : I<0x30, RawFrm, (outs), (ins), "wrmsr", []>, TB;
++def WRMSR : I<0x30, RawFrm, (outs), (ins), "wrmsr",
++                [(int_x86_ring0_wrmsr ECX, EDX, EAX)]>, TB;
+ let Uses = [EAX, ECX, EDX] in
+ def WRMSRNS : I<0x01, MRM_C6, (outs), (ins), "wrmsrns", []>, TB;
+ let Defs = [EAX, EDX], Uses = [ECX] in
+@@ -790,10 +798,12 @@ def CLTS : I<0x06, RawFrm, (outs), (ins), "clts", []>, TB;
+ }
+ 
+ //===----------------------------------------------------------------------===//
+-// IF (inside EFLAGS) management instructions.
+-let SchedRW = [WriteSystem], Uses = [EFLAGS], Defs = [EFLAGS] in {
+-def CLI : I<0xFA, RawFrm, (outs), (ins), "cli", []>;
+-def STI : I<0xFB, RawFrm, (outs), (ins), "sti", []>;
++// IF (inside EFLAGS) management instructions.  They only change IF; selected
++// from the ring0 intrinsics they must not read EFLAGS (nothing defines it
++// there), so only the conservative EFLAGS def is kept.
++let SchedRW = [WriteSystem], Defs = [EFLAGS] in {
++def CLI : I<0xFA, RawFrm, (outs), (ins), "cli", [(int_x86_ring0_cli)]>;
++def STI : I<0xFB, RawFrm, (outs), (ins), "sti", [(int_x86_ring0_sti)]>;
+ }
+ 
+ //===----------------------------------------------------------------------===//
+diff --git a/llvm/lib/Target/X86/X86IntrinsicsInfo.h b/llvm/lib/Target/X86/X86IntrinsicsInfo.h
+index a3fd8e030..81fed0e55 100644
+--- a/llvm/lib/Target/X86/X86IntrinsicsInfo.h
++++ b/llvm/lib/Target/X86/X86IntrinsicsInfo.h
+@@ -337,6 +337,7 @@ static const IntrinsicData IntrinsicsWithChain[] = {
+     X86_INTRINSIC_DATA(rdseed_64, RDSEED, X86ISD::RDSEED, 0),
+     X86_INTRINSIC_DATA(rdtsc, RDTSC, X86::RDTSC, 0),
+     X86_INTRINSIC_DATA(rdtscp, RDTSC, X86::RDTSCP, 0),
++    X86_INTRINSIC_DATA(ring0_rdmsr, XGETBV, X86::RDMSR, 0),
+     X86_INTRINSIC_DATA(xgetbv, XGETBV, X86::XGETBV, 0),
+     X86_INTRINSIC_DATA(xtest, XTEST, X86ISD::XTEST, 0),
+ };

@@ -1,0 +1,72 @@
+diff --git a/llvm/lib/Target/X86/X86ISelLowering.cpp b/llvm/lib/Target/X86/X86ISelLowering.cpp
+index e4d4da09c..d1da77222 100644
+--- a/llvm/lib/Target/X86/X86ISelLowering.cpp
++++ b/llvm/lib/Target/X86/X86ISelLowering.cpp
+@@ -3905,8 +3905,12 @@ bool X86TargetLowering::shouldFoldMaskToVariableShiftPair(SDValue Y) const {
+ TargetLowering::ShiftLegalizationStrategy
+ X86TargetLowering::preferredShiftLegalizationStrategy(
+     SelectionDAG &DAG, SDNode *N, unsigned ExpansionFactor) const {
++  // ring0: a freestanding target (unknown OS: a kernel) links no compiler
++  // runtime, so minsize code (e.g. the regions hot/cold splitting outlines)
++  // expands wide shifts inline instead of calling __ashlti3 and friends.
+   if (DAG.getMachineFunction().getFunction().hasMinSize() &&
+-      !Subtarget.isOSWindows())
++      !Subtarget.isOSWindows() &&
++      Subtarget.getTargetTriple().getOS() != Triple::UnknownOS)
+     return ShiftLegalizationStrategy::LowerToLibcall;
+   return TargetLowering::preferredShiftLegalizationStrategy(DAG, N,
+                                                             ExpansionFactor);
+diff --git a/llvm/lib/Target/X86/X86ISelLoweringCall.cpp b/llvm/lib/Target/X86/X86ISelLoweringCall.cpp
+index 8f14198cf..f56fd6ccd 100644
+--- a/llvm/lib/Target/X86/X86ISelLoweringCall.cpp
++++ b/llvm/lib/Target/X86/X86ISelLoweringCall.cpp
+@@ -56,6 +56,12 @@ static bool shouldDisableRetRegFromCSR(CallingConv::ID CC) {
+   case CallingConv::X86_RegCall:
+   case CallingConv::PreserveMost:
+   case CallingConv::PreserveAll:
++  // ring0: on x86-64 coldcc keeps every GPR but RAX and XMM0-15
++  // (CSR_64_MostRegs), which includes the registers that return values
++  // after RAX (RDX and RCX; XMM0-3).  Like preserve_most's, they leave the
++  // callee-saved set when they carry the return value; otherwise the
++  // epilogue restores the caller's values over the result.
++  case CallingConv::Cold:
+     return true;
+   }
+ }
+diff --git a/llvm/lib/Target/X86/X86TargetTransformInfo.cpp b/llvm/lib/Target/X86/X86TargetTransformInfo.cpp
+index e80fd692d..8a2bd4448 100644
+--- a/llvm/lib/Target/X86/X86TargetTransformInfo.cpp
++++ b/llvm/lib/Target/X86/X86TargetTransformInfo.cpp
+@@ -7550,3 +7550,20 @@ bool X86TTIImpl::useFastCCForInternalCall(Function &F) const {
+ 
+   return true;
+ }
++
++// ring0: X86 lowers `coldcc` (CallingConv::Cold) with the CSR_64_MostRegs
++// callee-saved set on x86-64 (X86RegisterInfo), so a function in it saves
++// every register it clobbers and its callers keep live values in
++// caller-saved registers across the call.  With -x86-use-coldcc, GlobalOpt
++// gives coldcc to internal functions reached only from cold call sites
++// (block frequency below -coldcc-rel-freq of the caller's entry) and
++// HotColdSplitting to the regions it outlines, so hot paths stop spilling
++// around their rarely taken slow-path calls.
++static cl::opt<bool> X86UseColdCC(
++    "x86-use-coldcc", cl::init(false), cl::Hidden,
++    cl::desc("Let GlobalOpt and HotColdSplitting give cold internal "
++             "functions coldcc (callee saves most registers) on x86-64"));
++
++bool X86TTIImpl::useColdCCForColdCall(Function &F) const {
++  return X86UseColdCC && ST->is64Bit();
++}
+diff --git a/llvm/lib/Target/X86/X86TargetTransformInfo.h b/llvm/lib/Target/X86/X86TargetTransformInfo.h
+index 22171f546..4a768722e 100644
+--- a/llvm/lib/Target/X86/X86TargetTransformInfo.h
++++ b/llvm/lib/Target/X86/X86TargetTransformInfo.h
+@@ -251,6 +251,7 @@ public:
+   bool prefersVectorizedAddressing() const override;
+   bool supportsEfficientVectorElementLoadStore() const override;
+   bool enableInterleavedAccessVectorization() const override;
++  bool useColdCCForColdCall(Function &F) const override;
+ 
+   bool shouldExpandReduction(const IntrinsicInst *II) const override;
+ 

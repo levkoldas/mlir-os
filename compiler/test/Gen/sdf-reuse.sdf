@@ -1,0 +1,29 @@
+# RUN: r0-gen sdf %s -o %t && FileCheck %s < %t && r0-opt %t > /dev/null
+# Buffer sharing by lifetime: a->b (firings 0..1) and c->d (2..3) are never
+# live together, so they share bytes 0..31 and the scratch area is 64 B
+# instead of the 96 B of one buffer per edge.
+graph chain
+token_bytes 8
+actor a ka
+actor b kb
+actor c kc
+actor d kd
+edge a b 4 4 0
+edge b c 4 4 0
+edge c d 4 4 0
+# CHECK: // Chosen: declaration
+# CHECK: // Firing order: a b c d
+# CHECK: //   a->b: 0..1, 32 B @ 0
+# CHECK: //   b->c: 1..2, 32 B @ 32
+# CHECK: //   c->d: 2..3, 32 B @ 0
+# CHECK: // Scratch 64 B (first-fit by decreasing size; max live 64 B; one buffer per edge 96 B)
+# CHECK: @chain_sdf_scratch_bytes(64 : i64)
+# CHECK-NOT: alloc
+# CHECK: llvm.func @chain_sdf_step(%[[C:.*]]: !llvm.ptr, %[[S:.*]]: !llvm.ptr) -> i64
+# CHECK: work.fire @ka(%[[C]]) ports(%[[S]])
+# CHECK: %[[P:.*]] = llvm.getelementptr %[[S]][32]
+# CHECK: work.fire @kb(%[[C]]) ports(%[[S]], %[[P]])
+# CHECK: %[[Q:.*]] = llvm.getelementptr %[[S]][32]
+# CHECK: work.fire @kc(%[[C]]) ports(%[[Q]], %[[S]])
+# CHECK: work.fire @kd(%[[C]]) ports(%[[S]])
+# CHECK-NOT: alloc

@@ -1,0 +1,3 @@
+# EastAsianWidth-18.0.0.txt
+# @missing: 0000..10FFFF; N
+4E00          ; W

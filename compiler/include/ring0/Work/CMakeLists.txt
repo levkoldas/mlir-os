@@ -1,0 +1,5 @@
+add_mlir_dialect(WorkOps work)
+set(LLVM_TARGET_DEFINITIONS WorkOps.td)
+mlir_tablegen(WorkOpsEnums.h.inc -gen-enum-decls)
+mlir_tablegen(WorkOpsEnums.cpp.inc -gen-enum-defs)
+add_public_tablegen_target(MLIRWorkOpsEnumsIncGen)
